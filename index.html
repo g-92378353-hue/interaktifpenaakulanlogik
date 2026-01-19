@@ -1,0 +1,474 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Project: Neural Net Repair - Cikgu Anisah Farihah</title>
+    <!-- KaTeX for Logic Symbols -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/katex@0.16.0/dist/katex.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --bg-color: #002b36;
+            --primary-gold: #ffb100;
+            --accent-cyan: #2aa198;
+            --error-red: #dc322f;
+            --text-glow: 0 0 10px rgba(255, 177, 0, 0.6);
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--primary-gold);
+            font-family: 'JetBrains Mono', monospace;
+            overflow: hidden;
+            height: 100vh;
+            margin: 0;
+            touch-action: manipulation;
+        }
+
+        /* Scanline Effect */
+        body::before {
+            content: " ";
+            display: block;
+            position: absolute;
+            top: 0; left: 0; bottom: 0; right: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.25) 50%), 
+                        linear-gradient(90deg, rgba(255, 0, 0, 0.06), rgba(0, 255, 0, 0.02), rgba(0, 0, 255, 0.06));
+            z-index: 100;
+            background-size: 100% 4px, 3px 100%;
+            pointer-events: none;
+        }
+
+        .crt-flicker { animation: flicker 0.15s infinite; }
+        @keyframes flicker { 0% { opacity: 0.98; } 100% { opacity: 1; } }
+
+        .gold-glow { text-shadow: var(--text-glow); }
+        .border-gold { border: 1px solid var(--primary-gold); }
+
+        #terminal-content {
+            height: 55vh;
+            overflow-y: auto;
+            scrollbar-width: thin;
+            scrollbar-color: var(--primary-gold) transparent;
+        }
+
+        .glitch-red {
+            animation: glitch 0.2s steps(2) 3;
+            color: var(--error-red) !important;
+            background-color: rgba(220, 50, 47, 0.1);
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(3px, 0); }
+            50% { transform: translate(-3px, 0); }
+            100% { transform: translate(0, 0); }
+        }
+
+        .success-glow {
+            animation: glow-pulse 0.5s ease-out;
+        }
+
+        @keyframes glow-pulse {
+            0% { box-shadow: 0 0 0px var(--accent-cyan); }
+            50% { box-shadow: 0 0 20px var(--accent-cyan); }
+            100% { box-shadow: 0 0 0px var(--accent-cyan); }
+        }
+
+        .btn-gold {
+            background: transparent;
+            border: 1px solid var(--primary-gold);
+            color: var(--primary-gold);
+            padding: 12px;
+            transition: all 0.2s;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-size: 0.85rem;
+        }
+
+        .btn-gold:hover {
+            background: var(--primary-gold);
+            color: var(--bg-color);
+            box-shadow: 0 0 15px var(--primary-gold);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            z-index: 200;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 43, 54, 0.95);
+        }
+
+        .modal-content {
+            background: var(--bg-color);
+            border: 2px solid var(--primary-gold);
+            margin: 10% auto;
+            padding: 20px;
+            width: 90%;
+            max-width: 500px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        #location-tag { font-size: 0.7rem; color: var(--accent-cyan); }
+
+        .footer-credits {
+            position: fixed;
+            bottom: 10px;
+            right: 15px;
+            font-size: 0.65rem;
+            text-align: right;
+            border-right: 2px solid var(--accent-cyan);
+            padding-right: 10px;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8 crt-flicker">
+
+    <!-- Header / Stats -->
+    <div class="flex justify-between items-start mb-4 border-b border-cyan-900 pb-2">
+        <div>
+            <h1 class="text-lg md:text-2xl font-bold gold-glow uppercase">Logic Override: System Repair</h1>
+            <div id="location-tag">INITIALIZING SENSORS...</div>
+        </div>
+        <div class="text-right">
+            <div id="shield-container" class="flex justify-end mb-1">
+                <span class="shield-icon">🛡️</span>
+                <span class="shield-icon">🛡️</span>
+                <span class="shield-icon">🛡️</span>
+            </div>
+            <div class="text-[10px] uppercase">Integrity: <span id="integrity">100%</span></div>
+        </div>
+    </div>
+
+    <!-- Main Game Area -->
+    <div id="game-container" class="max-w-4xl mx-auto border-gold p-4 md:p-6 bg-black/40 relative h-[75vh] flex flex-col">
+        <div id="terminal-content" class="flex-grow mb-4">
+            <!-- Terminal text inserted here -->
+        </div>
+
+        <div id="interaction-area" class="hidden grid grid-cols-1 gap-3">
+            <!-- Answer buttons inserted here -->
+        </div>
+
+        <div id="start-menu" class="flex flex-col gap-4 items-center justify-center h-full">
+            <input type="text" id="agent-name" placeholder="ENTER AGENT NAME" class="bg-transparent border border-gold p-2 text-center text-gold focus:outline-none focus:ring-1 focus:ring-gold uppercase w-64">
+            <button id="start-btn" class="btn-gold w-64 font-bold">START MISSION</button>
+            <button onclick="toggleModal('leaderboard-modal')" class="text-xs text-cyan-500 underline uppercase mt-2">View Leaderboard</button>
+        </div>
+    </div>
+
+    <!-- HUD Controls -->
+    <div class="max-w-4xl mx-auto mt-4 flex justify-between">
+        <button onclick="toggleModal('cheat-sheet')" class="btn-gold text-[10px] py-1 px-3 border-cyan-600 text-cyan-400">OPEN CHEAT SHEET</button>
+        <div class="text-[10px] text-gold/50 flex items-center">
+            [SYS_READY] | AGENT_AUTH: YES
+        </div>
+    </div>
+
+    <!-- Cheat Sheet Modal -->
+    <div id="cheat-sheet" class="modal">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4 border-b border-gold pb-2 uppercase">Decryption Protocol (Cheat Sheet)</h2>
+            <div class="space-y-4 text-sm" id="formula-list">
+                <!-- Content via JS -->
+            </div>
+            <button onclick="toggleModal('cheat-sheet')" class="btn-gold w-full mt-6">CLOSE PROTOCOL</button>
+        </div>
+    </div>
+
+    <!-- Leaderboard Modal -->
+    <div id="leaderboard-modal" class="modal">
+        <div class="modal-content">
+            <h2 class="text-xl font-bold mb-4 border-b border-gold pb-2 uppercase">Top Engineers</h2>
+            <div id="leaderboard-list" class="space-y-2 text-sm font-mono">
+                <!-- Data via JS -->
+            </div>
+            <button onclick="toggleModal('leaderboard-modal')" class="btn-gold w-full mt-6">CLOSE</button>
+        </div>
+    </div>
+
+    <!-- Footer Credits -->
+    <div class="footer-credits gold-glow">
+        <p>SYSTEM ARCHITECT: <span class="text-white">CIKGU ANISAH FARIHAH</span></p>
+        <p>FACILITY: <span class="text-cyan-400 font-bold">KOLEJ VOKASIONAL KAJANG</span></p>
+    </div>
+
+    <script>
+        // --- Audio System (Synthesized Retro Sounds) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        
+        function playSound(type) {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+
+            const now = audioCtx.currentTime;
+            if (type === 'click') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(440, now);
+                osc.frequency.exponentialRampToValueAtTime(880, now + 0.2);
+                gain.gain.setValueAtTime(0.1, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(100, now);
+                osc.frequency.linearRampToValueAtTime(50, now + 0.3);
+                gain.gain.setValueAtTime(0.2, now);
+                gain.gain.linearRampToValueAtTime(0.01, now + 0.3);
+                osc.start(now);
+                osc.stop(now + 0.3);
+            } else if (type === 'typing') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(Math.random() * 100 + 50, now);
+                gain.gain.setValueAtTime(0.02, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+                osc.start(now);
+                osc.stop(now + 0.05);
+            }
+        }
+
+        // --- Game Data ---
+        const questions = [
+            { q: "Tentukan jika ayat ini PERNYATAAN: 'Adakah anda lapar?'", options: ["YA", "TIDAK"], ans: 1, hint: "Ayat tanya bukan pernyataan." },
+            { q: "Beri penafian bagi '3 ialah nombor genap'.", options: ["3 bukan nombor genap", "3 ialah nombor ganjil"], ans: 0, hint: "Penafian menggunakan perkataan 'tidak' atau 'bukan'." },
+            { q: "Lengkapkan pernyataan majmuk (BENAR): '10 > 2 ______ 2 + 2 = 5'", options: ["dan (∧)", "atau (∨)"], ans: 1, hint: "ATAU (∨) benar jika salah satu benar." },
+            { q: "Beri Akas bagi 'Jika x=3, maka x+1=4'", options: ["Jika x+1=4, maka x=3", "Jika x≠3, maka x+1≠4"], ans: 0, hint: "Akas: Jika q, maka p." },
+            { q: "Cari Kontrapositif bagi 'Jika p, maka q'", options: ["Jika ~p, maka ~q", "Jika ~q, maka ~p"], ans: 1, hint: "Kontrapositif: Jika bukan q, maka bukan p." },
+            { q: "Nilai kebenaran bagi (Palsu ∧ Benar)?", options: ["Benar", "Palsu"], ans: 1, hint: "DAN (∧) hanya benar jika kedua-duanya benar." },
+            { q: "Hujah: 'Semua A ialah B. X ialah A. Maka X ialah B.' Ini hujah jenis apa?", options: ["Deduktif", "Induktif"], ans: 0, hint: "Deduktif: Kesimpulan dari umum ke khusus." },
+            { q: "Lengkapkan hujah: P1: Jika n=1, maka 5n=5. P2: 5n≠5. Kesimpulan: ?", options: ["n≠1", "n=1"], ans: 0, hint: "Jika p maka q, bukan q berlaku, maka bukan p berlaku." },
+            { q: "Beri Songsangan bagi 'Jika x > 5, maka x > 3'", options: ["Jika x ≤ 5, maka x ≤ 3", "Jika x > 3, maka x > 5"], ans: 0, hint: "Songsangan: Jika bukan p, maka bukan q." },
+            { q: "Pola: 2, 4, 6... Kesimpulan: 2n. Ini hujah jenis apa?", options: ["Deduktif", "Induktif"], ans: 1, hint: "Induktif: Kesimpulan dari pemerhatian pola." }
+        ];
+
+        const formulas = [
+            { label: "Pernyataan Majmuk", content: "DAN ($\land$): Kedua-dua Benar = Benar.<br>ATAU ($\lor$): Salah satu Benar = Benar." },
+            { label: "Implikasi Hubungan", content: "Implikasi: $p \\rightarrow q$<br>Akas: $q \\rightarrow p$<br>Songsangan: $\\sim p \\rightarrow \\sim q$<br>Kontrapositif: $\\sim q \\rightarrow \\sim p$" },
+            { label: "Hujah Deduktif (Bentuk I)", content: "P1: Semua A adalah B.<br>P2: C adalah A.<br>K: C adalah B." },
+            { label: "Hujah Deduktif (Bentuk II)", content: "P1: Jika p, maka q.<br>P2: p adalah benar.<br>K: q adalah benar." },
+            { label: "Hujah Deduktif (Bentuk III)", content: "P1: Jika p, maka q.<br>P2: Bukan q adalah benar.<br>K: Bukan p adalah benar." }
+        ];
+
+        // --- State ---
+        let currentStage = 0;
+        let lives = 3;
+        let score = 0;
+        let startTime = 0;
+        let agentName = "";
+
+        const terminal = document.getElementById('terminal-content');
+        const interaction = document.getElementById('interaction-area');
+        const startMenu = document.getElementById('start-menu');
+        const integrityEl = document.getElementById('integrity');
+        const shieldContainer = document.getElementById('shield-container');
+
+        // --- Core Functions ---
+        function toggleModal(id) {
+            playSound('click');
+            const m = document.getElementById(id);
+            m.style.display = (m.style.display === 'block') ? 'none' : 'block';
+            if (id === 'cheat-sheet') renderFormulas();
+            if (id === 'leaderboard-modal') renderLeaderboard();
+        }
+
+        function renderFormulas() {
+            const list = document.getElementById('formula-list');
+            list.innerHTML = formulas.map(f => `
+                <div class="border border-cyan-900 p-2 bg-black/20">
+                    <div class="text-cyan-400 font-bold text-xs uppercase mb-1">${f.label}</div>
+                    <div class="text-xs text-gold/80">${f.content}</div>
+                </div>
+            `).join('');
+            if (window.katex) {
+                document.querySelectorAll('#formula-list span, #formula-list div').forEach(el => {
+                    // Manual search for math patterns for simple rendering
+                });
+            }
+        }
+
+        async function typeText(text, delay = 25, color = "var(--primary-gold)") {
+            return new Promise(resolve => {
+                const p = document.createElement('p');
+                p.style.color = color;
+                p.className = "mb-2 text-sm leading-relaxed";
+                terminal.appendChild(p);
+                let i = 0;
+                const interval = setInterval(() => {
+                    const char = text.charAt(i);
+                    p.innerHTML += char;
+                    playSound('typing');
+                    i++;
+                    if (i >= text.length) {
+                        clearInterval(interval);
+                        terminal.scrollTop = terminal.scrollHeight;
+                        resolve();
+                    }
+                }, delay);
+            });
+        }
+
+        async function detectLocation() {
+            const tag = document.getElementById('location-tag');
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (pos) => {
+                        tag.innerHTML = `📡 LOCATED: ${pos.coords.latitude.toFixed(4)}° N, ${pos.coords.longitude.toFixed(4)}° E | SECTOR: KAJANG`;
+                    },
+                    () => { tag.innerHTML = `📡 SIGNAL WEAK | SECTOR: KV KAJANG HQ`; }
+                );
+            }
+        }
+
+        document.getElementById('start-btn').onclick = async () => {
+            const input = document.getElementById('agent-name');
+            if (!input.value) {
+                input.classList.add('glitch-red');
+                setTimeout(() => input.classList.remove('glitch-red'), 500);
+                return;
+            }
+            agentName = input.value.toUpperCase();
+            playSound('click');
+            startMenu.classList.add('hidden');
+            detectLocation();
+            startTime = Date.now();
+            
+            await typeText(`[INITIALIZING AUTH: ${agentName}]`, 40);
+            await typeText(">> CHIEF ARCHITECT: ANISAH FARIHAH AUTHORIZED ACCESS.", 30, "var(--accent-cyan)");
+            await typeText(">> REPAIRING LOGIC CORE AT KV KAJANG...", 20);
+            loadQuestion();
+        };
+
+        function loadQuestion() {
+            if (currentStage >= questions.length) {
+                finishGame();
+                return;
+            }
+
+            interaction.innerHTML = '';
+            interaction.classList.add('hidden');
+            
+            const qData = questions[currentStage];
+            typeText(`\n[TASK ${currentStage + 1}]: ${qData.q}`).then(() => {
+                interaction.classList.remove('hidden');
+                qData.options.forEach((opt, idx) => {
+                    const btn = document.createElement('button');
+                    btn.className = "btn-gold w-full text-left px-4";
+                    btn.innerText = `> ${opt}`;
+                    btn.onclick = () => checkAnswer(idx);
+                    interaction.appendChild(btn);
+                });
+            });
+        }
+
+        async function checkAnswer(idx) {
+            interaction.classList.add('hidden');
+            const qData = questions[currentStage];
+
+            if (idx === qData.ans) {
+                playSound('correct');
+                score += 10;
+                terminal.lastChild.classList.add('success-glow');
+                await typeText(">> LOGIC VERIFIED. PATHWAY STABILIZED.", 15, "var(--accent-cyan)");
+                currentStage++;
+                setTimeout(loadQuestion, 500);
+            } else {
+                playSound('wrong');
+                lives--;
+                updateShields();
+                document.body.classList.add('glitch-red');
+                await typeText(">> ERROR: LOGIC BREACH DETECTED!", 15, "var(--error-red)");
+                await typeText(`HINT: ${qData.hint}`, 30);
+                
+                setTimeout(() => {
+                    document.body.classList.remove('glitch-red');
+                    if (lives <= 0) gameOver();
+                    else loadQuestion();
+                }, 1200);
+            }
+        }
+
+        function updateShields() {
+            integrityEl.innerText = `${Math.round((lives / 3) * 100)}%`;
+            shieldContainer.innerHTML = '';
+            for (let i = 0; i < lives; i++) shieldContainer.innerHTML += '<span class="shield-icon">🛡️</span>';
+        }
+
+        function saveScore() {
+            const timeTaken = ((Date.now() - startTime) / 1000).toFixed(1);
+            const entry = { name: agentName, score: score, time: timeTaken };
+            let leaderboard = JSON.parse(localStorage.getItem('logic_leaderboard') || '[]');
+            leaderboard.push(entry);
+            leaderboard.sort((a, b) => b.score - a.score || a.time - b.time);
+            leaderboard = leaderboard.slice(0, 10);
+            localStorage.setItem('logic_leaderboard', JSON.stringify(leaderboard));
+        }
+
+        function renderLeaderboard() {
+            const list = document.getElementById('leaderboard-list');
+            const data = JSON.parse(localStorage.getItem('logic_leaderboard') || '[]');
+            if (data.length === 0) {
+                list.innerHTML = "<p class='text-gold/50 text-center italic'>No logs found.</p>";
+                return;
+            }
+            list.innerHTML = data.map((e, i) => `
+                <div class="flex justify-between border-b border-gold/10 pb-1">
+                    <span>${i+1}. ${e.name}</span>
+                    <span>${e.score} pts (${e.time}s)</span>
+                </div>
+            `).join('');
+        }
+
+        async function finishGame() {
+            saveScore();
+            terminal.innerHTML = "";
+            await typeText("====================================", 10);
+            await typeText("NEURAL NET REPAIRED // SYSTEM STABLE", 40, "var(--accent-cyan)");
+            await typeText("====================================", 10);
+            await typeText(`AGENT: ${agentName}`);
+            await typeText(`FINAL SCORE: ${score}/100`);
+            await typeText(`INTEGRITY: ${integrityEl.innerText}`);
+            await typeText("\n>> DATA LOGGED TO KV KAJANG DATABASE.");
+            await typeText(">> THANK YOU FOR YOUR SERVICE, AGENT.");
+            
+            const btn = document.createElement('button');
+            btn.className = "btn-gold mt-4 w-full";
+            btn.innerText = "VIEW LEADERBOARD";
+            btn.onclick = () => toggleModal('leaderboard-modal');
+            terminal.appendChild(btn);
+        }
+
+        async function gameOver() {
+            terminal.innerHTML = "";
+            await typeText("CRITICAL FAILURE // SYSTEM MELTDOWN", 40, "var(--error-red)");
+            await typeText(">> LOGIC CORE HAS COLLAPSED.");
+            await typeText(">> ACCESS REVOKED.");
+            
+            const btn = document.createElement('button');
+            btn.className = "btn-gold mt-4 w-full";
+            btn.innerText = "RETRY ACCESS";
+            btn.onclick = () => location.reload();
+            terminal.appendChild(btn);
+        }
+
+        // Initialize KaTeX symbols in sheet if visible
+        window.addEventListener('load', () => {
+            // Formula rendering is triggered on modal open
+        });
+    </script>
+</body>
+</html>
